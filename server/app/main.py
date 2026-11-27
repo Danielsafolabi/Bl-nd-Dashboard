@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pymongo import DESCENDING, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from . import db
+from . import bridge, db
 from .db import epoch, get_db, now
 from .security import new_token, sha256, verify_password
 
@@ -31,10 +31,18 @@ MAX_DEVICE_BODY = 256                                                  # bytes; 
 State = Literal["IDLE", "FALLING", "LAYING", "ALERT"]
 
 
+_bridge = None   # debug-bridge listener (app/bridge.py), started when BLIND_BRIDGE is set
+
+
 @asynccontextmanager
 async def lifespan(_app):
+    global _bridge
     db.init_db(RETENTION_DAYS)
+    _bridge = bridge.start_from_env(_bridge_apply)
     yield
+    if _bridge is not None:
+        _bridge.stop()
+        _bridge = None
 
 
 app = FastAPI(title="Bl!nd server", version="0.2.0", lifespan=lifespan)
@@ -70,7 +78,17 @@ async def ingest_state(device_id: str, request: Request, authorization: Optional
         frame = StateFrame.model_validate_json(body)
     except Exception:
         raise HTTPException(422, "invalid frame")
+    return record_state(device_id, frame)
 
+
+def _bridge_apply(device_id: str, epoch_no: int, seq: int, state: str) -> dict:
+    """States from the debug bridge (app/bridge.py) go through the same path as a posted frame."""
+    if get_db().devices.find_one({"_id": device_id}, {"_id": 1}) is None:
+        return {"ok": False, "unknown_device": True}
+    return record_state(device_id, StateFrame(epoch=epoch_no, seq=seq, state=state))
+
+
+def record_state(device_id: str, frame: StateFrame) -> dict:
     t = now()
     d = get_db()
     # Atomic: only applies if (epoch, seq) is newer than the last frame -> retries/replays are no-ops.
@@ -255,6 +273,12 @@ def privacy(user: dict = Depends(current_user)):
         "enforced_by": "MongoDB $jsonSchema validator (additionalProperties: false) on every collection",
         "schema": db.data_inventory(),
     }
+
+
+@app.get("/api/bridge")
+def bridge_status(user: dict = Depends(current_user)):
+    """Debug-bridge link status (only when the server was started with BLIND_BRIDGE)."""
+    return _bridge.status() if _bridge is not None else {"enabled": False}
 
 
 @app.get("/api/health")

@@ -80,6 +80,46 @@ Content-Type: application/json
 - No frame for 5 s means the device shows as **offline** (`BLIND_OFFLINE_AFTER`).
 - Responses: `200 {"ok":true,"duplicate":false,"transition":true}`; `401` bad key.
 
+## ESP32 debug bridge (Bluetooth or USB)
+
+The server can take states straight from the debug-bridge ESP32 (`esp32-kria-initial/esp32_debug_bridge`),
+no Wi-Fi needed. Start it with `BLIND_BRIDGE` set and it listens for the bridge in the background,
+records each state for one device, and reconnects by itself if the link drops:
+
+```
+Kria FSM -> primary ESP32 -> debug bridge ESP32 --Bluetooth LE or USB--> server + MongoDB -> dashboard
+```
+
+```bash
+# Demo (in-memory DB), bridge over Bluetooth (needs the bridge's Bluetooth firmware)
+BLIND_BRIDGE=ble python tools/demo_server.py
+
+# Demo, bridge over its USB cable (works with the current bridge firmware)
+ls /dev/cu.usbserial* /dev/cu.SLAB*                 # macOS; on Windows use the COM port, e.g. serial:COM5
+BLIND_BRIDGE=serial:/dev/cu.usbserial-0001 python tools/demo_server.py
+
+# Real setup: same variables in front of uvicorn (use one worker, no --reload)
+BLIND_BRIDGE=ble BLIND_BRIDGE_DEVICE=kria-01 uvicorn app.main:app --port 8000
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BLIND_BRIDGE` | off | `ble` or `serial:<port>` |
+| `BLIND_BRIDGE_DEVICE` | `kria-01` | device the states are recorded for (must be registered with `manage.py add-device`) |
+| `BLIND_BRIDGE_NAME` | `KRIA-BRIDGE` | Bluetooth name the bridge advertises |
+| `BLIND_BRIDGE_ADDRESS` | | optional Bluetooth address (a UUID on macOS) if the name isn't found |
+
+- The dashboard shows an **ESP32 bridge** box (connected / searching / not connected), and the device card
+  goes online as soon as states arrive. `GET /api/bridge` returns the same status.
+- Only the state name crosses the link. Bridge states map to the server's states:
+  `IDLE`, `FALLING`, `LYING -> LAYING`, `ALERT`, `RECOVERY -> IDLE` (person got up).
+- States are recorded as they arrive (about one per second from the Kria). If the Kria, the bridge or
+  the link goes quiet, nothing is recorded and the device shows offline after `BLIND_OFFLINE_AFTER` seconds.
+- macOS: the first time, allow Bluetooth for the app you run the server from (Terminal, iTerm or VS Code)
+  in System Settings -> Privacy & Security -> Bluetooth, then restart the server.
+- Only one Bluetooth client at a time: close nRF Connect or any other app connected to the bridge.
+- Code: `server/app/bridge.py`; tests: `server/tests/test_bridge.py`.
+
 ## Config (environment variables)
 
 | Variable | Default | Meaning |

@@ -15,7 +15,7 @@ import Select, { SelectProps } from "@cloudscape-design/components/select";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import StatusIndicator, { StatusIndicatorProps } from "@cloudscape-design/components/status-indicator";
 import Table from "@cloudscape-design/components/table";
-import { AlertRow, AuthError, Device, EventRow, Privacy, State, StatsBucket, ago, api, clock } from "./api";
+import { AlertRow, AuthError, BridgeStatus, Device, EventRow, Privacy, State, StatsBucket, ago, api, clock } from "./api";
 
 //Polling time so this Everything is calculated in 2 second intervals
 const POLL_MS = 2000;
@@ -26,6 +26,31 @@ const STATE_UI: Record<State, { type: StatusIndicatorProps.Type; label: string }
   LAYING: { type: "warning", label: "Person On the floor" },
   ALERT: { type: "error", label: "ALERT: fall detected" },
 };
+
+// Link to the debug-bridge ESP32 (server started with BLIND_BRIDGE; see server/app/bridge.py).
+function BridgeBadge({ bridge, offlineAfter }: { bridge: BridgeStatus; offlineAfter: number }) {
+  const via = bridge.mode === "ble" ? "Bluetooth" : `USB (${bridge.port})`;
+  const fresh = bridge.last_frame_at != null && Date.now() / 1000 - bridge.last_frame_at <= offlineAfter;
+  let type: StatusIndicatorProps.Type = "pending";
+  let text = "Starting";
+  if (bridge.link === "connected") {
+    type = fresh ? "success" : "warning";
+    text = fresh ? `Connected via ${via}` : `Connected via ${via}, but no states from the Kria`;
+  } else if (bridge.link === "searching") {
+    type = "loading";
+    text = `Searching (${via})`;
+  } else if (bridge.link === "error") {
+    type = "error";
+    text = `Not connected (${via})`;
+  }
+  return (
+    <SpaceBetween size="xxs">
+      <StatusIndicator type={type}>{text}</StatusIndicator>
+      {bridge.link !== "connected" && bridge.detail && <Box variant="small">{bridge.detail}</Box>}
+      <Box variant="small">Feeds device <Box variant="code" display="inline">{bridge.device_id}</Box></Box>
+    </SpaceBetween>
+  );
+}
 
 function StateBadge({ state }: { state: State | null }) {
   if (!state) return <StatusIndicator type="pending">No data yet</StatusIndicator>;
@@ -41,6 +66,8 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
   const [privacy, setPrivacy] = useState<Privacy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deviceFilter, setDeviceFilter] = useState<SelectProps.Option>({ value: "", label: "All devices" });
+  const [bridge, setBridge] = useState<BridgeStatus>({ enabled: false });
+  const [offlineAfter, setOfflineAfter] = useState(5);
   const [, setTick] = useState(0); // re-render so "x s ago" stays fresh
 
   const load = useCallback(async () => {
@@ -49,6 +76,7 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
         api.devices(), api.alerts(), api.events(deviceFilter.value || undefined), api.stats(24),
       ]);
       setDevices(d.devices);
+      setOfflineAfter(d.offline_after_s);
       setAlerts(a.alerts);
       setEvents(e.events);
       setStats(s.buckets);
@@ -57,6 +85,8 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
       if (err instanceof AuthError) onAuthLost();
       else setError("Can't reach the server. Retrying...");
     }
+    // Separate from the main load: an older server without /api/bridge must not break the page.
+    api.bridge().then(setBridge).catch(() => setBridge({ enabled: false }));
   }, [deviceFilter, onAuthLost]);
 
   useEffect(() => {
@@ -113,8 +143,11 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
         </Container>
 
         <Container>
-          <ColumnLayout columns={1} variant="text-grid">
+          <ColumnLayout columns={bridge.enabled ? 2 : 1} variant="text-grid">
             <div><Box variant="awsui-key-label">Devices online</Box><Box variant="awsui-value-large">{online}/{devices.length}</Box></div>
+            {bridge.enabled && (
+              <div><Box variant="awsui-key-label">ESP32 bridge</Box><BridgeBadge bridge={bridge} offlineAfter={offlineAfter} /></div>
+            )}
           </ColumnLayout>
         </Container>
 
