@@ -24,6 +24,19 @@ export interface Privacy {
   schema: { collection: string; fields: string[] }[];
 }
 
+export interface BridgeStatus {
+  enabled: boolean;
+  mode?: "ble" | "serial";
+  port?: string | null;
+  device_id?: string;
+  link?: "starting" | "searching" | "connected" | "error";
+  detail?: string;
+  last_bridge_state?: string | null;
+  last_state?: State | null;
+  last_frame_at?: number | null;
+  frames?: number;
+}
+
 export class AuthError extends Error {}
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -49,6 +62,7 @@ export const api = {
   ack: (id: string) => req(`/api/alerts/${id}/ack`, { method: "POST" }),
   stats: (hours = 24) => req<{ buckets: StatsBucket[] }>(`/api/stats?hours=${hours}`),
   privacy: () => req<Privacy>("/api/privacy"),
+  bridge: () => req<BridgeStatus>("/api/bridge"),
 };
 
 export function ago(ts: number | null): string {

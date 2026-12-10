@@ -5,3 +5,6 @@ pymongo>=4.6
 mongomock>=4.1
 httpx>=0.27
 pytest>=8
+# ESP32 debug bridge listener (BLIND_BRIDGE=ble / serial:<port>), see app/bridge.py
+bleak>=0.22
+pyserial>=3.5

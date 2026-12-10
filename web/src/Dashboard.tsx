@@ -11,7 +11,7 @@ import Select, { SelectProps } from "@cloudscape-design/components/select";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import StatusIndicator, { StatusIndicatorProps } from "@cloudscape-design/components/status-indicator";
 import Table from "@cloudscape-design/components/table";
-import { AlertRow, AuthError, Device, EventRow, Privacy, State, StatsBucket, ago, api, clock } from "./api";
+import { AlertRow, AuthError, BridgeStatus, Device, EventRow, Privacy, State, StatsBucket, ago, api, clock } from "./api";
 
 //Polling time so this Everything is calculated in 2 second intervals
 const POLL_MS = 2000;
@@ -34,6 +34,31 @@ const PILL: Record<State | "OFFLINE" | "NONE", { bg: string; fg: string; label: 
 };
 
 const DOT: Record<State, string> = { IDLE: "#16A34A", FALLING: "#F59E0B", LAYING: "#F97316", ALERT: "#E11D48" };
+
+// Link to the debug-bridge ESP32 (server started with BLIND_BRIDGE; see server/app/bridge.py).
+function BridgeBadge({ bridge, offlineAfter }: { bridge: BridgeStatus; offlineAfter: number }) {
+  const via = bridge.mode === "ble" ? "Bluetooth" : `USB (${bridge.port})`;
+  const fresh = bridge.last_frame_at != null && Date.now() / 1000 - bridge.last_frame_at <= offlineAfter;
+  let type: StatusIndicatorProps.Type = "pending";
+  let text = "Starting";
+  if (bridge.link === "connected") {
+    type = fresh ? "success" : "warning";
+    text = fresh ? `Connected via ${via}` : `Connected via ${via}, but no states from the Kria`;
+  } else if (bridge.link === "searching") {
+    type = "loading";
+    text = `Searching (${via})`;
+  } else if (bridge.link === "error") {
+    type = "error";
+    text = `Not connected (${via})`;
+  }
+  return (
+    <SpaceBetween size="xxs">
+      <StatusIndicator type={type}>{text}</StatusIndicator>
+      {bridge.link !== "connected" && bridge.detail && <Box variant="small">{bridge.detail}</Box>}
+      <Box variant="small">Feeds device <Box variant="code" display="inline">{bridge.device_id}</Box></Box>
+    </SpaceBetween>
+  );
+}
 
 function StateBadge({ state }: { state: State | null }) {
   if (!state) return <StatusIndicator type="pending">No data yet</StatusIndicator>;
@@ -59,6 +84,8 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
   const [privacy, setPrivacy] = useState<Privacy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deviceFilter, setDeviceFilter] = useState<SelectProps.Option>({ value: "", label: "All devices" });
+  const [bridge, setBridge] = useState<BridgeStatus>({ enabled: false });
+  const [offlineAfter, setOfflineAfter] = useState(5);
   const [, setTick] = useState(0); // re-render so "x s ago" stays fresh
 
   const load = useCallback(async () => {
@@ -69,6 +96,7 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
         filtered ? api.events() : Promise.resolve(null),   // "Recent activity" always shows every room
       ]);
       setDevices(d.devices);
+      setOfflineAfter(d.offline_after_s);
       setAlerts(a.alerts);
       setEvents(e.events);
       setRecent((all ?? e).events.slice(0, 6));
@@ -78,6 +106,8 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
       if (err instanceof AuthError) onAuthLost();
       else setError("Can't reach the server. Retrying...");
     }
+    // Separate from the main load: an older server without /api/bridge must not break the page.
+    api.bridge().then(setBridge).catch(() => setBridge({ enabled: false }));
   }, [deviceFilter, onAuthLost]);
 
   useEffect(() => {
@@ -188,6 +218,9 @@ export default function Dashboard({ onAuthLost }: { onAuthLost: () => void }) {
           <section className="bl-card bl-status">
             <h2 className="bl-eyebrow">System status</h2>
             <div className="bl-stat"><span>Devices online</span><span>{online}/{devices.length}</span></div>
+            {bridge.enabled && (
+              <div className="bl-stat"><span>ESP32 bridge</span><BridgeBadge bridge={bridge} offlineAfter={offlineAfter} /></div>
+            )}
             <div className="bl-stat"><span>Possible falls · 24 h</span><span>{possibleFalls}</span></div>
             <div className="bl-stat"><span>Avg. response time</span><span>{avgResponse}</span></div>
           </section>
