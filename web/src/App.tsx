@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import AppLayout from "@cloudscape-design/components/app-layout";
 import Spinner from "@cloudscape-design/components/spinner";
-import TopNavigation from "@cloudscape-design/components/top-navigation";
 import Dashboard from "./Dashboard";
 import Login from "./Login";
 import { api } from "./api";
@@ -14,32 +12,27 @@ export default function App() {
   }, []);
 
   const onAuthLost = useCallback(() => setUser(null), []);
+  const signOut = async () => {
+    await api.logout().catch(() => {});
+    setUser(null);
+  };
 
   if (user === undefined) return <div style={{ padding: 40 }}><Spinner size="large" /></div>;
   if (user === null) return <Login onLogin={setUser} />;
 
   return (
     <>
-      <div id="top-nav" style={{ position: "sticky", top: 0, zIndex: 1002 }}>
-        <TopNavigation
-          identity={{ href: "/", title: "Bl!nd" }}
-          utilities={[{
-            type: "menu-dropdown",
-            text: user,
-            iconName: "user-profile",
-            items: [{ id: "logout", text: "Sign out" }],
-            onItemClick: async ({ detail }) => {
-              if (detail.id === "logout") { await api.logout().catch(() => {}); setUser(null); }
-            },
-          }]}
-        />
-      </div>
-      <AppLayout
-        headerSelector="#top-nav"
-        navigationHide
-        toolsHide
-        content={<Dashboard onAuthLost={onAuthLost} />}
-      />
+      <header className="bl-header">
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="bl-logo bl-display" aria-hidden="true">B!</div>
+          <span className="bl-display" style={{ fontWeight: 700, fontSize: 20 }}>Bl!nd</span>
+        </div>
+        <span style={{ fontSize: 14, fontWeight: 600, color: "#2563eb" }}>Monitoring</span>
+        <div style={{ flexGrow: 1 }} />
+        <span style={{ fontSize: 14, color: "#475569" }}>{user}</span>
+        <button className="bl-btn" onClick={signOut}>Sign out</button>
+      </header>
+      <Dashboard onAuthLost={onAuthLost} />
     </>
   );
 }

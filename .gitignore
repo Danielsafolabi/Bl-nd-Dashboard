@@ -5,3 +5,9 @@ web/dist/
 *.db-shm
 __pycache__/
 .pytest_cache/
+
+# local / secrets
+.venv/
+.DS_Store
+sdkconfig
+*.log

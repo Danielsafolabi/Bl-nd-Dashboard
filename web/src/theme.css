@@ -1,0 +1,77 @@
+/* Bl!nd "Bright & clean" look (design A). Cloudscape stays for tables, chart and forms. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap");
+
+body {
+  margin: 0;
+  background: #f3f6fb;
+  font-family: Inter, system-ui, sans-serif;
+  color: #0f172a;
+}
+
+.bl-display { font-family: "Space Grotesk", Inter, sans-serif; }
+
+/* --- top bar --------------------------------------------------------- */
+.bl-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 32px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.bl-logo {
+  width: 32px; height: 32px; border-radius: 9px; background: #2563eb; color: #fff;
+  display: flex; align-items: center; justify-content: center; font-weight: 700;
+}
+.bl-btn {
+  font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 10px 16px;
+  border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer;
+}
+.bl-btn:hover { background: #f1f5f9; }
+.bl-btn:focus-visible, .bl-ack:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+@media (max-width: 600px) { .bl-header { padding: 10px 16px; gap: 10px; } .bl-banner, .bl-main { padding-left: 16px; padding-right: 16px; } }
+
+/* --- page ------------------------------------------------------------ */
+.bl-main { max-width: 1360px; margin: 0 auto; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 24px; }
+.bl-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px 24px; }
+.bl-eyebrow { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .1em; color: #64748b; text-transform: uppercase; }
+.bl-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+
+/* --- alert banner + Open alerts tile ---------------------------------- */
+.bl-banner { background: #e11d48; color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px 32px; }
+.bl-hero { flex: 2 1 480px; border-radius: 22px; padding: 24px 28px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.bl-hero.alert { background: #e11d48; color: #fff; }
+.bl-hero.calm { background: #ecfdf5; color: #065f46; border: 2px solid #a7f3d0; }
+.bl-big { font-size: 88px; font-weight: 700; line-height: 1; min-width: 70px; }
+.bl-alert-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(255, 255, 255, .16); }
+.bl-ack {
+  font: inherit; font-weight: 700; font-size: 16px; min-height: 48px; padding: 12px 22px;
+  border-radius: 12px; border: 0; background: #fff; color: #be123c; cursor: pointer;
+}
+
+/* Pulse once per second: well under the 3-flashes-per-second safety limit. */
+@keyframes bl-flash { 0%, 100% { background: #e11d48; } 50% { background: #ff4d6d; } }
+.bl-flash { animation: bl-flash 1s ease-in-out infinite; }
+@keyframes bl-ring { 0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, .6); } 100% { box-shadow: 0 0 0 14px rgba(225, 29, 72, 0); } }
+.bl-ring { animation: bl-ring 1s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bl-flash, .bl-ring { animation: none; } }
+
+/* --- system status ---------------------------------------------------- */
+.bl-status { flex: 1 1 320px; display: flex; flex-direction: column; gap: 2px; }
+.bl-stat { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+.bl-stat:last-child { border-bottom: 0; }
+.bl-stat span:first-child { font-size: 14px; color: #475569; }
+.bl-stat span:last-child { font-size: 20px; font-weight: 600; }
+
+/* --- rooms ------------------------------------------------------------ */
+.bl-rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.bl-room { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.bl-room.alert { border: 2px solid #e11d48; }
+.bl-pill { align-self: flex-start; font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 999px; }
+.bl-muted { font-size: 13px; color: #475569; }
+.bl-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
